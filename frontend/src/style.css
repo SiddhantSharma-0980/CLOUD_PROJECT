@@ -374,6 +374,79 @@ h1 span {
   gap: 7px;
 }
 
+.tenant-membership-panel {
+  grid-column: 1 / -1;
+}
+
+.tenant-membership-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tenant-membership-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.tenant-membership-columns h4 {
+  margin: 0;
+  color: #536258;
+  font-size: 10px;
+}
+
+.tenant-membership-list {
+  display: grid;
+  gap: 7px;
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tenant-membership-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #eef2ed;
+  color: #536258;
+  font-size: 10px;
+}
+
+.tenant-membership-list li > span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.membership-role,
+.invite-status {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.membership-role,
+.invite-status-pending {
+  background: #e7f0e7;
+  color: #35694d;
+}
+
+.invite-status-used {
+  background: #edf0f5;
+  color: #53627a;
+}
+
+.invite-status-expired {
+  background: #f2f1ed;
+  color: #77756b;
+}
+
 .upload-panel {
   margin-top: 34px;
   padding: 24px;

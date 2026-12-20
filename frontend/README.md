@@ -24,7 +24,7 @@ npm run dev
 
 Vite prints the local URL (normally `http://localhost:5173`). To create and preview a production build, run `npm run build` and then `npm run preview`.
 
-Create an account, then create a tenant or join one with an owner's invite code. Tenant creators are owners; invitees join as members. Owners and members can upload, list, download, view history, and share files. Owners can also delete files and create invite codes.
+Create an account, then create a tenant or join one with an owner's invite code. Tenant creators are owners; invitees join as members. Owners and members can upload, list, download, view history, and share files. Owners can also delete files, create invite codes, and view tenant members and invite status.
 
 Upload a PDF, PNG, JPG, or DOCX file. Uploading the same filename again adds a version; **History** shows the latest three and lets you download older versions. **Share** creates a link for the latest version that anyone can open for 10 minutes.
 

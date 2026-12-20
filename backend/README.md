@@ -44,6 +44,7 @@ During local development, the API accepts browser requests from `http://localhos
 - `POST /auth/signout` and `GET /auth/me` — end the session or load the signed-in user's tenant memberships.
 - `POST /tenants` — create a tenant; its creator becomes the owner.
 - `POST /tenants/invites` — an owner creates a one-time invite code, valid for 7 days.
+- `GET /tenants/members` — an owner lists tenant members and invite status/expiry; invite codes are never returned by this endpoint.
 - `POST /auth/join` — a signed-in user joins the invite's tenant as a member.
 
 Passwords are hashed with Node.js `scrypt`. MongoDB stores only hashes of random session tokens and invite codes. Sessions expire after 7 days. The browser's `X-Tenant-Id` header only selects a tenant; every tenant-scoped request also requires the signed-in session and a matching MongoDB membership. Owners and members can upload, list, download, view history, and share files; only owners can delete tenant files or create invites. The old `campus-demo` identity is removed.

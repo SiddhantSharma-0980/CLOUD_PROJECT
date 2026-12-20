@@ -78,6 +78,22 @@ interface InviteRecord extends Document {
   usedBy?: ObjectId;
 }
 
+type InviteStatus = "pending" | "used" | "expired";
+
+interface TenantMemberSummary {
+  userId: string;
+  email: string;
+  role: TenantRole;
+  joinedAt: string;
+}
+
+interface TenantInviteSummary {
+  id: string;
+  status: InviteStatus;
+  createdAt: string;
+  expiresAt: string;
+}
+
 class AuthError extends Error {
   constructor(
     public readonly statusCode: number,
@@ -594,6 +610,72 @@ router.post(
     });
 
     response.status(201).json({ code, expiresAt });
+  }),
+);
+
+router.get(
+  "/tenants/members",
+  requireTrustedOrigin,
+  requireAuthenticatedUser,
+  requireTenantMembership(["owner"]),
+  asyncRoute(async (_request, response) => {
+    const tenantId = getAuthenticatedTenantObjectId(response);
+    const tenantMemberships = await memberships()
+      .find({ tenantId })
+      .sort({ createdAt: 1 })
+      .toArray();
+    const memberUserIds = tenantMemberships.map(
+      (membership) => membership.userId,
+    );
+    const memberRecords =
+      memberUserIds.length === 0
+        ? []
+        : await users()
+            .find(
+              { _id: { $in: memberUserIds } },
+              { projection: { _id: 1, email: 1 } },
+            )
+            .toArray();
+    const memberById = new Map(
+      memberRecords.map((member) => [member._id.toHexString(), member]),
+    );
+    const members: TenantMemberSummary[] = tenantMemberships.map(
+      (membership) => {
+        const member = memberById.get(membership.userId.toHexString());
+        if (!member) {
+          throw new AuthError(
+            500,
+            "A tenant membership references a missing user account.",
+          );
+        }
+        return {
+          userId: member._id.toHexString(),
+          email: member.email,
+          role: membership.role,
+          joinedAt: membership.createdAt.toISOString(),
+        };
+      },
+    );
+
+    const now = new Date();
+    const tenantInvites = await invites()
+      .find({ tenantId })
+      .sort({ createdAt: -1 })
+      .toArray();
+    const inviteSummaries: TenantInviteSummary[] = tenantInvites.map(
+      (invite) => ({
+        id: invite._id.toHexString(),
+        status: invite.usedAt
+          ? "used"
+          : invite.expiresAt.getTime() <= now.getTime()
+            ? "expired"
+            : "pending",
+        createdAt: invite.createdAt.toISOString(),
+        expiresAt: invite.expiresAt.toISOString(),
+      }),
+    );
+
+    response.json({ members, invites: inviteSummaries });
   }),
 );
 

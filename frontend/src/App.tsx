@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 type ApiStatus = "checking" | "connected" | "disconnected";
 type Feedback = { kind: "success" | "error"; message: string };
 type TenantRole = "owner" | "member";
+type InviteStatus = "pending" | "used" | "expired";
 
 interface TenantSummary {
   id: string;
@@ -17,6 +18,25 @@ interface AccountSummary {
 
 interface JoinedAccountSummary extends AccountSummary {
   joinedTenantId: string;
+}
+
+interface TenantMember {
+  userId: string;
+  email: string;
+  role: TenantRole;
+  joinedAt: string;
+}
+
+interface TenantInvite {
+  id: string;
+  status: InviteStatus;
+  createdAt: string;
+  expiresAt: string;
+}
+
+interface TenantMembershipSummary {
+  members: TenantMember[];
+  invites: TenantInvite[];
 }
 
 interface FileVersion {
@@ -135,6 +155,55 @@ function isInviteResponse(
   );
 }
 
+function isTenantMembershipSummary(
+  value: unknown,
+): value is TenantMembershipSummary {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("members" in value) ||
+    !Array.isArray(value.members) ||
+    !("invites" in value) ||
+    !Array.isArray(value.invites)
+  ) {
+    return false;
+  }
+
+  return (
+    value.members.every(
+      (member) =>
+        typeof member === "object" &&
+        member !== null &&
+        "userId" in member &&
+        typeof member.userId === "string" &&
+        "email" in member &&
+        typeof member.email === "string" &&
+        "role" in member &&
+        (member.role === "owner" || member.role === "member") &&
+        "joinedAt" in member &&
+        typeof member.joinedAt === "string" &&
+        !Number.isNaN(Date.parse(member.joinedAt)),
+    ) &&
+    value.invites.every(
+      (invite) =>
+        typeof invite === "object" &&
+        invite !== null &&
+        "id" in invite &&
+        typeof invite.id === "string" &&
+        "status" in invite &&
+        (invite.status === "pending" ||
+          invite.status === "used" ||
+          invite.status === "expired") &&
+        "createdAt" in invite &&
+        typeof invite.createdAt === "string" &&
+        !Number.isNaN(Date.parse(invite.createdAt)) &&
+        "expiresAt" in invite &&
+        typeof invite.expiresAt === "string" &&
+        !Number.isNaN(Date.parse(invite.expiresAt)),
+    )
+  );
+}
+
 function isUploadedFile(value: unknown): value is UploadedFile {
   return (
     isFileVersion(value) &&
@@ -245,6 +314,27 @@ async function fetchUploadedFiles(
   return body.files;
 }
 
+async function fetchTenantMembership(
+  tenantId: string,
+  signal?: AbortSignal,
+): Promise<TenantMembershipSummary> {
+  const response = await apiFetch(`${apiBaseUrl}/tenants/members`, {
+    headers: getTenantHeaders(tenantId),
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(await getResponseError(response));
+  }
+
+  const body: unknown = await response.json();
+  if (!isTenantMembershipSummary(body)) {
+    throw new Error("The backend returned an unexpected tenant membership list.");
+  }
+
+  return body;
+}
+
 async function fetchFileVersions(
   fileId: string,
   tenantId: string,
@@ -300,6 +390,18 @@ function App() {
   const [inviteInfo, setInviteInfo] = useState<
     { code: string; expiresAt: string; tenantId: string } | null
   >(null);
+  const [tenantMembership, setTenantMembership] = useState<{
+    tenantId: string;
+    members: TenantMember[];
+    invites: TenantInvite[];
+  } | null>(null);
+  const [tenantMembershipError, setTenantMembershipError] = useState<
+    string | null
+  >(null);
+  const [tenantMembershipLoading, setTenantMembershipLoading] =
+    useState(false);
+  const [tenantMembershipRefreshKey, setTenantMembershipRefreshKey] =
+    useState(0);
   const [selectedTenantId, setSelectedTenantId] = useState("");
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [filesTenantId, setFilesTenantId] = useState("");
@@ -431,6 +533,76 @@ function App() {
     void loadFiles();
     return () => controller.abort();
   }, [account?.user.id, apiStatus, selectedTenantId]);
+
+  useEffect(() => {
+    const selectedTenant = account?.tenants.find(
+      (tenant) => tenant.id === selectedTenantId,
+    );
+    if (
+      !account ||
+      selectedTenant?.role !== "owner" ||
+      !tenantManagementOpen ||
+      apiStatus !== "connected"
+    ) {
+      setTenantMembershipLoading(false);
+      setTenantMembershipError(null);
+      setTenantMembership(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    let requestInFlight = false;
+
+    async function refreshTenantMembership() {
+      if (requestInFlight) {
+        return;
+      }
+      requestInFlight = true;
+      setTenantMembershipLoading(true);
+      try {
+        const summary = await fetchTenantMembership(
+          selectedTenantId,
+          controller.signal,
+        );
+        setTenantMembership({
+          tenantId: selectedTenantId,
+          ...summary,
+        });
+        setTenantMembershipError(null);
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") {
+          return;
+        }
+        setTenantMembershipError(
+          error instanceof Error
+            ? error.message
+            : "Could not load tenant membership.",
+        );
+      } finally {
+        requestInFlight = false;
+        if (!controller.signal.aborted) {
+          setTenantMembershipLoading(false);
+        }
+      }
+    }
+
+    void refreshTenantMembership();
+    const refreshTimer = window.setInterval(
+      () => void refreshTenantMembership(),
+      10000,
+    );
+    return () => {
+      controller.abort();
+      window.clearInterval(refreshTimer);
+    };
+  }, [
+    account?.tenants,
+    account?.user.id,
+    apiStatus,
+    selectedTenantId,
+    tenantManagementOpen,
+    tenantMembershipRefreshKey,
+  ]);
 
   function applyAccountSummary(summary: AccountSummary) {
     setAccount(summary);
@@ -628,6 +800,7 @@ function App() {
         throw new Error("The backend returned an unexpected invite code.");
       }
       setInviteInfo({ ...body, tenantId: selectedTenantId });
+      setTenantMembershipRefreshKey((key) => key + 1);
     } catch (error) {
       setTenantFeedback({
         kind: "error",
@@ -926,6 +1099,8 @@ function App() {
   const selectedTenant = account?.tenants.find(
     (tenant) => tenant.id === selectedTenantId,
   );
+  const visibleTenantMembership =
+    tenantMembership?.tenantId === selectedTenantId ? tenantMembership : null;
   const connectionMessage = {
     checking: "Checking API connection...",
     connected: "API connected",
@@ -1194,6 +1369,84 @@ function App() {
                         </div>
                       )}
                     </div>
+                  )}
+
+                  {selectedTenant?.role === "owner" && (
+                    <section
+                      className="tenant-form tenant-membership-panel"
+                      aria-label="Tenant members and invites"
+                    >
+                      <div className="tenant-membership-heading">
+                        <h3>Members and invites</h3>
+                        <button
+                          className="text-button"
+                          type="button"
+                          disabled={tenantMembershipLoading}
+                          onClick={() =>
+                            setTenantMembershipRefreshKey((key) => key + 1)
+                          }
+                        >
+                          {tenantMembershipLoading ? "Refreshing…" : "Refresh"}
+                        </button>
+                      </div>
+                      <p className="form-note">
+                        This list refreshes automatically while the section is open.
+                      </p>
+                      {tenantMembershipError && (
+                        <p className="feedback feedback-error" role="alert">
+                          {tenantMembershipError}
+                        </p>
+                      )}
+                      {tenantMembershipLoading && !visibleTenantMembership && (
+                        <p className="form-note">Loading membership…</p>
+                      )}
+                      {visibleTenantMembership && (
+                        <div className="tenant-membership-columns">
+                          <div>
+                            <h4>
+                              Members ({visibleTenantMembership.members.length})
+                            </h4>
+                            {visibleTenantMembership.members.length > 0 ? (
+                              <ul className="tenant-membership-list">
+                                {visibleTenantMembership.members.map((member) => (
+                                  <li key={member.userId}>
+                                    <span>{member.email}</span>
+                                    <span className="membership-role">
+                                      {member.role}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="form-note">No members found.</p>
+                            )}
+                          </div>
+                          <div>
+                            <h4>
+                              Invites ({visibleTenantMembership.invites.length})
+                            </h4>
+                            {visibleTenantMembership.invites.length > 0 ? (
+                              <ul className="tenant-membership-list">
+                                {visibleTenantMembership.invites.map((invite) => (
+                                  <li key={invite.id}>
+                                    <span
+                                      className={`invite-status invite-status-${invite.status}`}
+                                    >
+                                      {invite.status}
+                                    </span>
+                                    <span>
+                                      Expires {formatDate(invite.expiresAt)}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="form-note">No invites found.</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </section>
                   )}
                 </div>
                 {tenantFeedback && (
