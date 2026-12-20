@@ -41,25 +41,24 @@ interface ShareLink {
 const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 const apiBaseUrl = (
   configuredApiBaseUrl ||
-  (import.meta.env.DEV ? "http://localhost:3000" : "")
+  (import.meta.env.DEV ? "http://localhost:3000" : "/api")
 ).replace(/\/+$/, "");
 const maxFileSize = 15 * 1024 * 1024;
 const allowedFileName = /\.(pdf|png|jpe?g|docx)$/i;
 
 function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
-  if (!apiBaseUrl) {
-    return Promise.reject(
-      new Error(
-        "The API URL is not configured. Set VITE_API_BASE_URL in Vercel and redeploy.",
-      ),
-    );
-  }
-
   return fetch(url, { ...options, credentials: "include" });
 }
 
 function getTenantHeaders(tenantId: string): Record<string, string> {
   return { "X-Tenant-Id": tenantId };
+}
+
+function getShareUrl(token: string): string {
+  return new URL(
+    `${apiBaseUrl}/shares/${token}`,
+    window.location.origin,
+  ).toString();
 }
 
 function isTenantSummary(value: unknown): value is TenantSummary {
@@ -354,9 +353,8 @@ function App() {
         setApiStatus("disconnected");
         setAuthFeedback({
           kind: "error",
-          message: !apiBaseUrl
-            ? "The API URL is not configured. Set VITE_API_BASE_URL in Vercel and redeploy."
-            : "Could not reach the API. Make sure the backend URL is correct and the API is running.",
+          message:
+            "Could not reach the API. Make sure the backend URL is correct and the API is running.",
         });
         setIsAuthLoading(false);
         return;
@@ -848,7 +846,7 @@ function App() {
       return;
     }
 
-    const shareUrl = `${apiBaseUrl}/shares/${share.token}`;
+    const shareUrl = getShareUrl(share.token);
     try {
       await navigator.clipboard.writeText(shareUrl);
       setFileFeedback({ kind: "success", message: "Share link copied." });
@@ -1387,7 +1385,9 @@ function App() {
                                 <input
                                   aria-label={`Share link for ${file.fileName}`}
                                   readOnly
-                                  value={`${apiBaseUrl}/shares/${shareLinks[file.fileId].token}`}
+                                  value={getShareUrl(
+                                    shareLinks[file.fileId].token,
+                                  )}
                                   onFocus={(event) =>
                                     event.currentTarget.select()
                                   }
