@@ -38,13 +38,23 @@ interface ShareLink {
   expiresAt: string;
 }
 
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 const apiBaseUrl = (
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:3000"
+  configuredApiBaseUrl ||
+  (import.meta.env.DEV ? "http://localhost:3000" : "")
 ).replace(/\/+$/, "");
 const maxFileSize = 15 * 1024 * 1024;
 const allowedFileName = /\.(pdf|png|jpe?g|docx)$/i;
 
 function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  if (!apiBaseUrl) {
+    return Promise.reject(
+      new Error(
+        "The API URL is not configured. Set VITE_API_BASE_URL in Vercel and redeploy.",
+      ),
+    );
+  }
+
   return fetch(url, { ...options, credentials: "include" });
 }
 
@@ -344,7 +354,9 @@ function App() {
         setApiStatus("disconnected");
         setAuthFeedback({
           kind: "error",
-          message: "Could not reach the API. Make sure the backend is running.",
+          message: !apiBaseUrl
+            ? "The API URL is not configured. Set VITE_API_BASE_URL in Vercel and redeploy."
+            : "Could not reach the API. Make sure the backend URL is correct and the API is running.",
         });
         setIsAuthLoading(false);
         return;

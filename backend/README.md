@@ -35,7 +35,7 @@ npm run dev
 
 The API pings MongoDB, verifies that the configured Storage bucket exists and is private, then creates the required MongoDB indexes before it starts listening.
 
-During local development, the API accepts browser requests from `http://localhost` on any port, including Vite's `5177`. In production, set `FRONTEND_ORIGIN` to the frontend's exact deployed origin; the local-origin allowance is disabled. Authentication uses HTTP-only session cookies, so the frontend and API must use the same hostname (for example, both use `localhost`) and browser requests include credentials.
+During local development, the API accepts browser requests from `http://localhost` on any port, including Vite's `5177`. In production, set `FRONTEND_ORIGIN` to the frontend's exact deployed origin; the local-origin allowance is disabled. Authentication uses HTTP-only session cookies and browser requests include credentials. The frontend's Vercel rewrite sends `/api/*` requests to Render through the Vercel origin, avoiding cross-site cookie restrictions.
 
 ## Authentication and tenant membership
 
@@ -79,6 +79,6 @@ To add a version without matching a filename, send another multipart upload to `
 
 ## Deploy to Render
 
-Create a Render Web Service from this repository and set its root directory to `backend`. Use `npm install && npm run build` as the build command and `npm start` as the start command. Render provides `PORT`; set `FRONTEND_ORIGIN` to the deployed frontend's exact origin (for example, your Vercel URL). Add `MONGODB_URI`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and optionally `SUPABASE_STORAGE_BUCKET` in the Render service's Environment settings; never commit them. Set `NODE_ENV=production` so session cookies use `Secure` and local CORS allowances are disabled.
+Create a Render Web Service from this repository and set its root directory to `backend`. Use `npm install && npm run build` as the build command and `npm start` as the start command. Render provides `PORT`; set `FRONTEND_ORIGIN` to the frontend's exact HTTPS origin (scheme and hostname, no path or trailing slash). Set `NODE_ENV=production` so session cookies use `SameSite=None; Secure` and local CORS allowances are disabled. Set `SUPABASE_STORAGE_BUCKET=campusdrive-files`. Add `MONGODB_URI`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` in the Render service's Environment settings; never commit or expose them.
 
 The Supabase service role key must remain server-side.

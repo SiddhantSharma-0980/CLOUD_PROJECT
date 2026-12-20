@@ -40,7 +40,7 @@ Copy each app's `.env.example` to `.env` when you need to customize local settin
 
 ## Deployment
 
-- **Vercel:** deploy the `frontend` folder and set `VITE_API_BASE_URL` to the backend URL.
-- **Render:** deploy the `backend` folder and set `FRONTEND_ORIGIN` to the frontend's exact origin plus `MONGODB_URI`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` in the service's Environment settings. Render supplies `PORT`.
+- **Vercel:** deploy the `frontend` folder and set `VITE_API_BASE_URL=/api`. The included `frontend/vercel.json` proxies `/api/*` requests to Render so session cookies remain first-party.
+- **Render:** deploy the `backend` folder and set `FRONTEND_ORIGIN` to the frontend's exact origin plus `MONGODB_URI`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` in the service's Environment settings. Set `SUPABASE_STORAGE_BUCKET=campusdrive-files`; Render supplies `PORT`.
 
 The `X-Tenant-Id` request header only selects the active tenant. The API requires a signed-in session and verifies the user's membership and role before every tenant-scoped file action.

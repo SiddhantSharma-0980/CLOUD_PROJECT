@@ -32,4 +32,6 @@ The frontend sends the selected tenant ID in `X-Tenant-Id`, but the backend veri
 
 ## Deploy to Vercel
 
-Import the repository into Vercel and set the project root directory to `frontend`. Set `VITE_API_BASE_URL` to the deployed backend base URL, without a trailing slash. Vercel uses `npm run build` and the `dist` output directory.
+Import the repository into Vercel and set the project root directory to `frontend`. The included `vercel.json` rewrites `/api/*` requests to the Render API, keeping browser API requests on the Vercel origin so the session cookie is first-party. In the Vercel project's Environment Variables, set `VITE_API_BASE_URL` to `/api` for Production (and Preview if used). Vite embeds this value at build time, so redeploy after changing it. Vercel uses `npm run build` and the `dist` output directory.
+
+The app sends credentialed requests and the API uses an HTTP-only session cookie. The rewrite avoids cross-site cookie restrictions when using the default `vercel.app` and `onrender.com` domains.
