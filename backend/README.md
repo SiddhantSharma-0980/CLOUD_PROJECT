@@ -79,6 +79,6 @@ To add a version without matching a filename, send another multipart upload to `
 
 ## Deploy to Render
 
-Create a Render Web Service from this repository and set its root directory to `backend`. Use `npm install && npm run build` as the build command and `npm start` as the start command. Render provides `PORT`; set `FRONTEND_ORIGIN` to the frontend's exact HTTPS origin (scheme and hostname, no path or trailing slash). Set `NODE_ENV=production` so session cookies use `SameSite=None; Secure` and local CORS allowances are disabled. Set `SUPABASE_STORAGE_BUCKET=campusdrive-files`. Add `MONGODB_URI`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` in the Render service's Environment settings; never commit or expose them.
+Create a Render Web Service from this repository and set its root directory to `backend`. Use `npm ci --include=dev && npm run build` as the build command so TypeScript and its type declarations are installed even when `NODE_ENV=production`; use `npm start` as the start command. Render provides `PORT`; set `FRONTEND_ORIGIN` to the frontend's exact HTTPS origin (scheme and hostname, no path or trailing slash). Set `NODE_ENV=production` so session cookies use `SameSite=None; Secure` and local CORS allowances are disabled. Set `SUPABASE_STORAGE_BUCKET=campusdrive-files`. Add `MONGODB_URI`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` in the Render service's Environment settings; never commit or expose them.
 
 The Supabase service role key must remain server-side.
